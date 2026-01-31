@@ -1,0 +1,33 @@
+No files changed, compilation skipped
+
+Ran 22 tests for test/unit/DSCEngine.t.sol:DSCEngineTest
+[PASS] testBurnDSCRevertsWithZeroAmount() (gas: 83776)
+[PASS] testBurnDSCSuccess() (gas: 241743)
+[PASS] testDepositCollateralAndGetAccountInformation() (gas: 132097)
+[PASS] testDepositCollateralAndMintDSC() (gas: 206152)
+[PASS] testDepositCollateralEmitsEvent() (gas: 84205)
+[PASS] testDepositCollateralUpdatesBalance() (gas: 83844)
+[PASS] testGetTokenAmountFromUSD() (gas: 25602)
+[PASS] testGetUSDValue() (gas: 25356)
+[PASS] testHealthFactorCalculation() (gas: 214239)
+[PASS] testLiquidateRevertsIfHealthFactorOk() (gas: 222605)
+[PASS] testLiquidateSuccess() (gas: 504466)
+[PASS] testLiquidatorGetsBonus() (gas: 495688)
+[PASS] testMintDSCRevertsIfHealthFactorBroken() (gas: 151675)
+[PASS] testMintDSCRevertsWithZeroAmount() (gas: 83776)
+[PASS] testMintDSCSuccess() (gas: 204759)
+[PASS] testRedeemCollateralForDSC() (gas: 263175)
+[PASS] testRedeemCollateralRevertsIfHealthFactorBroken() (gas: 232075)
+[PASS] testRedeemCollateralSuccess() (gas: 131637)
+[PASS] testRevertIfCollateralZero() (gas: 43340)
+[PASS] testRevertIfTokenLengthAndPriceFeedLengthMismatch() (gas: 66966)
+[PASS] testRevertIfUnauthorizedToken() (gas: 957521)
+[PASS] testRevertIfZeroAddress() (gas: 12250)
+Suite result: ok. 22 passed; 0 failed; 0 skipped; finished in 11.23ms (11.09ms CPU time)
+
+╭---------------+--------+--------+---------╮
+| Test Suite    | Passed | Failed | Skipped |
++===========================================+
+| DSCEngineTest | 22     | 0      | 0       |
+╰---------------+--------+--------+---------╯
+
