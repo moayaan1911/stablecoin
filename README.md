@@ -308,23 +308,26 @@ This project includes comprehensive testing:
 ```
 test/
 ├── unit/
-│   └── DSCEngine.t.sol      # Unit tests for all functions
+│   ├── DSCEngine.t.sol         # Unit tests for DSCEngine (36 tests)
+│   └── OracleLibTest.t.sol     # Unit + Fuzz tests for OracleLib (9 tests)
 ├── fuzz/
-│   ├── Handler.t.sol        # Fuzz test handler
-│   ├── Invariants.t.sol     # Invariant tests
-│   └── OpenInvariantsTest.t.sol  # Open invariant tests
+│   ├── Handler.t.sol           # Fuzz test handler
+│   ├── Invariants.t.sol        # Invariant tests (2 tests)
+│   ├── OracleStalePriceFuzz.t.sol  # Oracle integration fuzz tests (5 tests)
+│   └── OpenInvariantsTest.t.sol    # Open invariant tests
 └── mocks/
-    ├── ERC20Mock.sol        # Mock ERC20 token
-    └── MockV3Aggregator.sol # Mock Chainlink price feed
+    ├── ERC20Mock.sol           # Mock ERC20 token
+    └── MockV3Aggregator.sol    # Mock Chainlink price feed
 ```
 
 ### Test Coverage
 
 | Category        | Tests  | Status             |
 | --------------- | ------ | ------------------ |
-| Unit Tests      | 29     | ✅ Passing         |
+| Unit Tests      | 45     | ✅ Passing         |
+| Fuzz Tests      | 5      | ✅ Passing         |
 | Invariant Tests | 2      | ✅ Passing         |
-| **Total**       | **31** | ✅ **All Passing** |
+| **Total**       | **52** | ✅ **All Passing** |
 
 ### Invariant Tests
 
@@ -352,6 +355,14 @@ fail_on_revert = true
 
 ## 📤 Deployment
 
+### 🌐 Live on Sepolia Testnet
+
+| Contract | Address | Etherscan |
+|----------|---------|-----------|
+| **DecentralizedStableCoin (DSC)** | `0x47AE250261B6142a9Eede69F17FA11DF3d11D5e6` | [View ↗](https://sepolia.etherscan.io/address/0x47ae250261b6142a9eede69f17fa11df3d11d5e6) |
+| **DSCEngine** | `0x93d8535A43bC44b28441A42945e14f1CD5871831` | [View ↗](https://sepolia.etherscan.io/address/0x93d8535a43bc44b28441a42945e14f1cd5871831) |
+| **OracleLib** | `0x165a43AF20746074D4dbe554AB02a77e0B3892ac` | [View ↗](https://sepolia.etherscan.io/address/0x165a43af20746074d4dbe554ab02a77e0b3892ac) |
+
 ### Local Deployment (Anvil)
 
 ```bash
@@ -365,12 +376,13 @@ forge script script/DeployDSCEngine.s.sol --rpc-url http://localhost:8545 --broa
 ### Testnet Deployment (Sepolia)
 
 ```bash
-# Set environment variables
-export SEPOLIA_RPC_URL=<your-rpc-url>
-export PRIVATE_KEY=<your-private-key>
+# Set environment variables in .env
+PRIVATE_KEY=0xyour_private_key
+ALCHEMY=https://eth-sepolia.g.alchemy.com/v2/your_key
+ETHERSCAN=your_etherscan_api_key
 
-# Deploy
-forge script script/DeployDSCEngine.s.sol --rpc-url $SEPOLIA_RPC_URL --private-key $PRIVATE_KEY --broadcast --verify
+# Deploy & Verify
+source .env && forge script script/DeployDSCEngine.s.sol --rpc-url $ALCHEMY --broadcast --verify --etherscan-api-key $ETHERSCAN
 ```
 
 ---

@@ -9,6 +9,7 @@ import {DSCEngine} from "src/DSCEngine.sol";
 import {HelperConfig} from "script/HelperConfig.s.sol";
 import {ERC20Mock} from "test/mocks/ERC20Mock.sol";
 import {MockV3Aggregator} from "test/mocks/MockV3Aggregator.sol";
+import {OracleLib} from "src/libraries/OracleLib.sol";
 
 /**
  * @title DSCEngineTest
@@ -796,5 +797,145 @@ contract DSCEngineTest is Test {
         // Check: Health factor improved after liquidation
         uint256 endingHealthFactor = dsce.getHealthFactor(USER);
         assert(endingHealthFactor > startingHealthFactor);
+    }
+
+    ///////////////////
+    // Stale Price Tests (OracleLib Integration)
+    ///////////////////
+
+    /**
+     * @notice Tests that getUSDValue reverts when oracle price is stale
+     * @dev OracleLib integration test - verifies stale price protection works
+     *
+     *      SCENARIO:
+     *      - Set oracle timestamp to 4 hours ago (> 3 hour timeout)
+     *      - Call getUSDValue → should revert with OracleLib__StalePrice
+     *
+     *      WHY THIS MATTERS:
+     *      If Chainlink oracle stops updating, using old prices could let
+     *      attackers exploit the protocol. OracleLib protects against this.
+     */
+    function testGetUSDValueRevertsOnStalePrice() public {
+        // Warp to reasonable timestamp first
+        vm.warp(1 days);
+
+        // Get current price
+        MockV3Aggregator priceFeed = MockV3Aggregator(wethUsdPriceFeed);
+        (, int256 currentPrice,,,) = priceFeed.latestRoundData();
+
+        // Set stale timestamp (4 hours ago - past the 3 hour timeout)
+        uint256 staleTimestamp = block.timestamp - 4 hours;
+        priceFeed.updateRoundData(1, currentPrice, staleTimestamp, staleTimestamp);
+
+        // Should revert with stale price error
+        vm.expectRevert(OracleLib.OracleLib__StalePrice.selector);
+        dsce.getUSDValue(weth, 1e18);
+    }
+
+    /**
+     * @notice Tests that getTokenAmountFromUsd reverts when oracle price is stale
+     * @dev Both price-dependent functions should be protected
+     */
+    function testGetTokenAmountFromUsdRevertsOnStalePrice() public {
+        vm.warp(1 days);
+
+        MockV3Aggregator priceFeed = MockV3Aggregator(wethUsdPriceFeed);
+        (, int256 currentPrice,,,) = priceFeed.latestRoundData();
+
+        uint256 staleTimestamp = block.timestamp - 4 hours;
+        priceFeed.updateRoundData(1, currentPrice, staleTimestamp, staleTimestamp);
+
+        vm.expectRevert(OracleLib.OracleLib__StalePrice.selector);
+        dsce.getTokenAmountFromUsd(weth, 1000e18);
+    }
+
+    /**
+     * @notice Tests that getAccountCollateralValue reverts when oracle is stale
+     * @dev This function loops through collateral and calls getUSDValue internally
+     */
+    function testGetAccountCollateralValueRevertsOnStalePrice() public DepositCollateral {
+        vm.warp(1 days);
+
+        MockV3Aggregator priceFeed = MockV3Aggregator(wethUsdPriceFeed);
+        (, int256 currentPrice,,,) = priceFeed.latestRoundData();
+
+        uint256 staleTimestamp = block.timestamp - 4 hours;
+        priceFeed.updateRoundData(1, currentPrice, staleTimestamp, staleTimestamp);
+
+        vm.expectRevert(OracleLib.OracleLib__StalePrice.selector);
+        dsce.getAccountCollateralValue(USER);
+    }
+
+    /**
+     * @notice Tests that getHealthFactor reverts when oracle is stale
+     * @dev Health factor needs collateral value which needs price
+     */
+    function testGetHealthFactorRevertsOnStalePrice() public DepositCollateral {
+        vm.warp(1 days);
+
+        MockV3Aggregator priceFeed = MockV3Aggregator(wethUsdPriceFeed);
+        (, int256 currentPrice,,,) = priceFeed.latestRoundData();
+
+        uint256 staleTimestamp = block.timestamp - 4 hours;
+        priceFeed.updateRoundData(1, currentPrice, staleTimestamp, staleTimestamp);
+
+        vm.expectRevert(OracleLib.OracleLib__StalePrice.selector);
+        dsce.getHealthFactor(USER);
+    }
+
+    /**
+     * @notice Tests that fresh price (within 3 hours) works correctly
+     * @dev Sanity check - protocol should work normally with fresh oracle data
+     */
+    function testFreshPriceWorksCorrectly() public {
+        vm.warp(1 days);
+
+        MockV3Aggregator priceFeed = MockV3Aggregator(wethUsdPriceFeed);
+        (, int256 currentPrice,,,) = priceFeed.latestRoundData();
+
+        // Set timestamp to 2 hours ago (within 3 hour window)
+        uint256 freshTimestamp = block.timestamp - 2 hours;
+        priceFeed.updateRoundData(1, currentPrice, freshTimestamp, freshTimestamp);
+
+        // Should NOT revert - price is fresh
+        uint256 value = dsce.getUSDValue(weth, 1e18);
+        assert(value > 0);
+    }
+
+    /**
+     * @notice Tests exact boundary - price at exactly 3 hours should still work
+     * @dev Edge case: 3 hours is the limit, should pass
+     */
+    function testPriceAtExactTimeoutBoundaryWorks() public {
+        vm.warp(1 days);
+
+        MockV3Aggregator priceFeed = MockV3Aggregator(wethUsdPriceFeed);
+        (, int256 currentPrice,,,) = priceFeed.latestRoundData();
+
+        // Set timestamp to exactly 3 hours ago (boundary)
+        uint256 boundaryTimestamp = block.timestamp - 3 hours;
+        priceFeed.updateRoundData(1, currentPrice, boundaryTimestamp, boundaryTimestamp);
+
+        // Should NOT revert - exactly at boundary is still valid
+        uint256 value = dsce.getUSDValue(weth, 1e18);
+        assert(value > 0);
+    }
+
+    /**
+     * @notice Tests that 1 second past timeout reverts
+     * @dev Edge case: 3 hours + 1 second should fail
+     */
+    function testPriceOneSecondPastTimeoutReverts() public {
+        vm.warp(1 days);
+
+        MockV3Aggregator priceFeed = MockV3Aggregator(wethUsdPriceFeed);
+        (, int256 currentPrice,,,) = priceFeed.latestRoundData();
+
+        // Set timestamp to 3 hours + 1 second ago (just past boundary)
+        uint256 justPastTimeout = block.timestamp - 3 hours - 1;
+        priceFeed.updateRoundData(1, currentPrice, justPastTimeout, justPastTimeout);
+
+        vm.expectRevert(OracleLib.OracleLib__StalePrice.selector);
+        dsce.getUSDValue(weth, 1e18);
     }
 }
